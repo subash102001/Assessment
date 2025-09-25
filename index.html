@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUBASH'S CSV Toolkit</title>
+    <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #ffffff;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #ffffff, #a0a0a0);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            color: #888;
+            font-size: 1.1rem;
+        }
+
+        /* Upload Screen */
+        .upload-screen {
+            display: block;
+        }
+
+        .upload-area {
+            border: 2px dashed #333;
+            border-radius: 12px;
+            padding: 60px 20px;
+            text-align: center;
+            background: #111;
+            transition: all 0.3s ease;
+            /* Remove cursor: pointer; here to prevent confusion with the button */
+        }
+
+        .upload-area:hover {
+            border-color: #555;
+            background: #151515;
+        }
+
+        .upload-area.dragover {
+            border-color: #0070f3;
+            background: #001122;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            color: #666;
+        }
+
+        .upload-text {
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            color: #ccc;
+        }
+
+        .upload-subtext {
+            color: #888;
+            margin-bottom: 30px;
+        }
+
+        .btn {
+            background: #0070f3;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin: 0 10px;
+        }
+
+        .btn:hover {
+            background: #0051a2;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: #333;
+            color: #ccc;
+        }
+
+        .btn-secondary:hover {
+            background: #444;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        /* Data Screen */
+        .data-screen {
+            display: none;
+        }
+
+        .data-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .data-info {
+            color: #888;
+        }
+
+        .data-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .controls {
+            background: #111;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+
+        .controls-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .controls-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .search-input, .filter-input {
+            background: #222;
+            border: 1px solid #333;
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            min-width: 200px;
+        }
+
+        .search-input:focus, .filter-input:focus {
+            outline: none;
+            border-color: #0070f3;
+        }
+
+        .table-container {
+            background: #111;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #222;
+            min-width: 120px;
+        }
+
+        th {
+            background: #1a1a1a;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        th:hover {
+            background: #252525;
+        }
+
+        td {
+            background: #111;
+            cursor: pointer;
+        }
+
+        td:hover {
+            background: #1a1a1a;
+        }
+
+        /* Updated cell highlighting */
+        .cell-modified {
+            background: #1a3d1a !important;
+            border-left: 4px solid #22c55e !important;
+            position: relative;
+        }
+
+        .cell-modified:hover {
+            background: #2a4d2a !important;
+        }
+
+        .cell-modified::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 0;
+            height: 0;
+            border-left: 8px solid transparent;
+            border-top: 8px solid #22c55e;
+        }
+
+        .row-modified {
+            background: #111 !important;
+        }
+
+        .cell-editing {
+            background: #222 !important;
+            border: 2px solid #0070f3 !important;
+            outline: none;
+            color: #fff;
+        }
+
+        .sort-indicator {
+            margin-left: 5px;
+            font-size: 0.8rem;
+            color: #666;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .pagination button {
+            background: #222;
+            border: 1px solid #333;
+            color: #ccc;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .pagination button:hover:not(:disabled) {
+            background: #333;
+        }
+
+        .pagination button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .pagination .active {
+            background: #0070f3;
+            color: white;
+            border-color: #0070f3;
+        }
+
+        .stats {
+            text-align: center;
+            color: #888;
+            margin-top: 20px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+        }
+
+        .error {
+            background: #2d1b1b;
+            border: 1px solid #5c2626;
+            color: #ff6b6b;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .data-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .controls-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .search-input, .filter-input {
+                min-width: auto;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="uploadScreen" class="upload-screen">
+            <div class="header">
+                <h1>Subash's CSV Toolkit</h1>
+                <p>Upload, edit, and export your CSV files with ease</p>
+            </div>
+
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📄</div>
+                <div class="upload-text">Drop your CSV file here</div>
+                <div class="upload-subtext">or click the button below</div>
+                <div style="margin-top: 20px;">
+                    <button class="btn" onclick="document.getElementById('fileInput').click()">
+                        Choose File
+                    </button>
+                    </div>
+            </div>
+
+            <input type="file" id="fileInput" class="file-input" accept=".csv" onchange="handleFileSelect(event)">
+        </div>
+
+        <div id="dataScreen" class="data-screen">
+            <div class="data-header">
+                <div>
+                    <h2>Subash's CSV Data Editor</h2>
+                    <div class="data-info" id="dataInfo">Loading...</div>
+                </div>
+                <div class="data-actions">
+                    <button class="btn btn-secondary" onclick="showUploadScreen()">
+                        📁 Upload New File
+                    </button>
+                    <button class="btn btn-secondary" onclick="undoChanges()" id="undoBtn" disabled>
+                        ↶ Undo Changes
+                    </button>
+                    <button class="btn btn-secondary" onclick="resetAll()">
+                        🔄 Reset All
+                    </button>
+                    <button class="btn" onclick="exportData()">
+                        💾 Export CSV
+                    </button>
+                </div>
+            </div>
+
+            <div class="controls">
+                <div class="controls-row">
+                    <label style="color: #ccc; min-width: 100px;">Global Search:</label>
+                    <input type="text" id="globalSearch" class="search-input" placeholder="Search across all columns..." oninput="applyFilters()">
+                </div>
+                <div class="controls-row">
+                    <label style="color: #ccc; min-width: 100px;">Column Filters:</label>
+                    <div id="columnFilters" style="display: flex; gap: 10px; flex-wrap: wrap; flex: 1;"></div>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <div class="table-wrapper">
+                    <table id="dataTable">
+                        <thead id="tableHead"></thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="pagination" id="pagination"></div>
+
+            <div class="stats" id="stats"></div>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            <div>Processing CSV file...</div>
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+    </div>
+
+    <script>
+        // Global variables
+        let csvData = [];
+        let originalData = [];
+        let filteredData = [];
+        let currentPage = 1;
+        let rowsPerPage = 50;
+        let sortColumn = null;
+        let sortDirection = 'asc';
+        let modifiedCells = new Map(); // key: "rowIndex-columnKey", value: {original, current}
+        let changeHistory = []; // Stack for undo functionality
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            setupDragAndDrop();
+        });
+
+        // Navigation functions
+        function showUploadScreen() {
+            document.getElementById('uploadScreen').style.display = 'block';
+            document.getElementById('dataScreen').style.display = 'none';
+            csvData = [];
+            originalData = [];
+            filteredData = [];
+            modifiedCells.clear();
+            changeHistory = [];
+        }
+
+        function showDataScreen() {
+            document.getElementById('uploadScreen').style.display = 'none';
+            document.getElementById('dataScreen').style.display = 'block';
+        }
+
+        // File handling
+        function setupDragAndDrop() {
+            const uploadArea = document.getElementById('uploadArea');
+            
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFile(files[0]);
+                }
+            });
+
+            // *** FIX: Removed the following line to prevent double triggering on click: ***
+            // uploadArea.addEventListener('click', () => { document.getElementById('fileInput').click(); });
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        function handleFile(file) {
+            if (!file.name.toLowerCase().endsWith('.csv')) {
+                showError('Please select a CSV file.');
+                return;
+            }
+
+            showLoading(true);
+            
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    if (results.errors.length > 0) {
+                        showError('Error parsing CSV: ' + results.errors[0].message);
+                        showLoading(false);
+                        return;
+                    }
+                    
+                    processData(results.data);
+                    showLoading(false);
+                    showDataScreen();
+                },
+                error: function(error) {
+                    showError('Error reading file: ' + error.message);
+                    showLoading(false);
+                }
+            });
+        }
+
+        // REMOVED loadSampleData function
+
+        function processData(data) {
+            // Assign a unique index to each row for tracking changes across filter/sort operations
+            data = data.map((row, index) => ({ ...row, _rowIndex: index }));
+
+            csvData = data;
+            // Deep copy for the original state
+            originalData = JSON.parse(JSON.stringify(data)); 
+            
+            filteredData = [...data];
+            modifiedCells.clear();
+            changeHistory = [];
+            updateUndoButton();
+            
+            setupTable();
+            setupFilters();
+            // Apply current filters/sort to the initial data
+            applyFilters(); 
+            updateStats();
+        }
+
+        function setupTable() {
+            if (csvData.length === 0) return;
+            
+            // Exclude the internal _rowIndex key from headers
+            const headers = Object.keys(csvData[0]).filter(key => key !== '_rowIndex'); 
+            const thead = document.getElementById('tableHead');
+            
+            thead.innerHTML = '';
+            const headerRow = document.createElement('tr');
+            
+            headers.forEach(header => {
+                const th = document.createElement('th');
+                th.textContent = header;
+                th.onclick = () => sortTable(header);
+                th.innerHTML += '<span class="sort-indicator" id="sort-' + header + '"></span>';
+                headerRow.appendChild(th);
+            });
+            
+            thead.appendChild(headerRow);
+        }
+
+        function setupFilters() {
+            if (csvData.length === 0) return;
+            
+            // Exclude the internal _rowIndex key from headers
+            const headers = Object.keys(csvData[0]).filter(key => key !== '_rowIndex');
+            const filtersContainer = document.getElementById('columnFilters');
+            
+            filtersContainer.innerHTML = '';
+            
+            headers.forEach(header => {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'filter-input';
+                input.placeholder = `Filter ${header}...`;
+                input.oninput = applyFilters;
+                input.id = 'filter-' + header;
+                filtersContainer.appendChild(input);
+            });
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            
+            if (filteredData.length === 0) {
+                const headers = Object.keys(csvData[0] || {}).filter(key => key !== '_rowIndex');
+                const row = document.createElement('tr');
+                const cell = document.createElement('td');
+                cell.colSpan = headers.length;
+                cell.textContent = 'No data matches your filters';
+                cell.style.textAlign = 'center';
+                cell.style.color = '#888';
+                row.appendChild(cell);
+                tbody.appendChild(row);
+                renderPagination();
+                return;
+            }
+            
+            const startIndex = (currentPage - 1) * rowsPerPage;
+            const endIndex = Math.min(startIndex + rowsPerPage, filteredData.length);
+            const pageData = filteredData.slice(startIndex, endIndex);
+            
+            pageData.forEach((row) => {
+                const tr = document.createElement('tr');
+                const rowIndex = row._rowIndex; // Use the fixed original index
+                
+                // Exclude the internal _rowIndex key from display
+                Object.keys(row).filter(key => key !== '_rowIndex').forEach(key => {
+                    const td = document.createElement('td');
+                    td.textContent = row[key];
+                    // Pass the internal, fixed index to the edit function
+                    td.onclick = () => editCell(td, rowIndex, key); 
+                    
+                    const cellKey = `${rowIndex}-${key}`;
+                    if (modifiedCells.has(cellKey)) {
+                        td.classList.add('cell-modified');
+                    }
+                    
+                    tr.appendChild(td);
+                });
+                
+                tbody.appendChild(tr);
+            });
+            
+            renderPagination();
+        }
+
+        function editCell(cell, rowIndex, columnKey) {
+            if (cell.classList.contains('cell-editing')) return;
+            
+            const originalValue = cell.textContent;
+            const cellKey = `${rowIndex}-${columnKey}`;
+            
+            cell.classList.add('cell-editing');
+            cell.contentEditable = true;
+            cell.focus();
+            
+            // Select all text
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            
+            function finishEdit() {
+                cell.classList.remove('cell-editing');
+                cell.contentEditable = false;
+                
+                const newValue = cell.textContent;
+                
+                // Find the actual row in csvData using the fixed _rowIndex
+                const actualRow = csvData.find(r => r._rowIndex === rowIndex);
+                
+                if (newValue !== originalValue && actualRow) {
+                    const originalCellValue = originalData.find(r => r._rowIndex === rowIndex)?.[columnKey] || originalValue;
+                    
+                    // Add to change history
+                    changeHistory.push({
+                        rowIndex,
+                        columnKey,
+                        oldValue: actualRow[columnKey], // Value *before* this edit
+                        newValue: newValue,
+                        cellKey: cellKey
+                    });
+                    
+                    // Update main data set
+                    actualRow[columnKey] = newValue;
+
+                    // Check if the new value is different from the original file value
+                    if (newValue !== originalCellValue) {
+                         modifiedCells.set(cellKey, {
+                            original: originalCellValue,
+                            current: newValue
+                        });
+                    } else {
+                        // Value reverted to original, so remove highlight
+                        modifiedCells.delete(cellKey);
+                    }
+                    
+                    // Re-apply filters and sort to update filteredData
+                    applyFilters(false); // Apply filters/sort without resetting page
+                    
+                    updateStats();
+                    updateUndoButton();
+                    // Full re-render is handled by applyFilters calling renderTable
+                } else if (newValue === originalValue) {
+                    // If no change, or value was reverted during the blur event, ensure highlight is correct.
+                    const originalCellValue = originalData.find(r => r._rowIndex === rowIndex)?.[columnKey];
+                    if (newValue === originalCellValue) {
+                        modifiedCells.delete(cellKey);
+                        renderTable(); // Re-render to clear highlight if necessary
+                    }
+                }
+            }
+            
+            cell.addEventListener('blur', finishEdit, { once: true });
+            cell.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    cell.removeEventListener('blur', finishEdit);
+                    finishEdit();
+                } else if (e.key === 'Escape') {
+                    cell.textContent = originalValue;
+                    cell.removeEventListener('blur', finishEdit);
+                    finishEdit();
+                }
+            }, { once: true });
+        }
+
+        function sortTable(column) {
+            if (sortColumn === column) {
+                sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortColumn = column;
+                sortDirection = 'asc';
+            }
+            
+            // Clear all sort indicators
+            document.querySelectorAll('.sort-indicator').forEach(indicator => {
+                indicator.textContent = '';
+            });
+            
+            // Set current sort indicator
+            const indicator = document.getElementById('sort-' + column);
+            indicator.textContent = sortDirection === 'asc' ? '↑' : '↓';
+            
+            // Re-sort the current filteredData
+            filteredData.sort((a, b) => {
+                let aVal = a[column];
+                let bVal = b[column];
+                
+                // Try to parse as numbers
+                const aNum = parseFloat(aVal);
+                const bNum = parseFloat(bVal);
+                
+                if (!isNaN(aNum) && !isNaN(bNum)) {
+                    return sortDirection === 'asc' ? aNum - bNum : bNum - aNum;
+                }
+                
+                // String comparison
+                aVal = String(aVal).toLowerCase();
+                bVal = String(bVal).toLowerCase();
+                
+                if (sortDirection === 'asc') {
+                    return aVal.localeCompare(bVal);
+                } else {
+                    return bVal.localeCompare(aVal);
+                }
+            });
+            
+            currentPage = 1; // Reset to first page after sorting
+            renderTable();
+            renderPagination();
+        }
+
+        function applyFilters(resetPage = true) {
+            if (csvData.length === 0) return;
+            
+            const globalSearch = document.getElementById('globalSearch').value.toLowerCase();
+            const headers = Object.keys(csvData[0]).filter(key => key !== '_rowIndex');
+            
+            filteredData = csvData.filter(row => {
+                // Global search
+                if (globalSearch) {
+                    const matchesGlobal = headers.some(header => 
+                        String(row[header]).toLowerCase().includes(globalSearch)
+                    );
+                    if (!matchesGlobal) return false;
+                }
+                
+                // Column filters
+                return headers.every(header => {
+                    const filterInput = document.getElementById('filter-' + header);
+                    if (!filterInput) return true;
+                    
+                    const filterValue = filterInput.value.toLowerCase();
+                    if (!filterValue) return true;
+                    
+                    return String(row[header]).toLowerCase().includes(filterValue);
+                });
+            });
+            
+            // Re-apply sort if a column is currently sorted
+            if (sortColumn) {
+                // This re-sorting logic needs to be a copy of the sortTable logic or call sortTable
+                // For simplicity, let's re-run the sort logic here.
+                const column = sortColumn;
+                const direction = sortDirection;
+                
+                filteredData.sort((a, b) => {
+                    let aVal = a[column];
+                    let bVal = b[column];
+                    
+                    const aNum = parseFloat(aVal);
+                    const bNum = parseFloat(bVal);
+                    
+                    if (!isNaN(aNum) && !isNaN(bNum)) {
+                        return direction === 'asc' ? aNum - bNum : bNum - aNum;
+                    }
+                    
+                    aVal = String(aVal).toLowerCase();
+                    bVal = String(bVal).toLowerCase();
+                    
+                    if (direction === 'asc') {
+                        return aVal.localeCompare(bVal);
+                    } else {
+                        return bVal.localeCompare(aVal);
+                    }
+                });
+            }
+
+            if (resetPage) currentPage = 1;
+            renderTable();
+            renderPagination();
+            updateStats();
+        }
+
+        function renderPagination() {
+            const pagination = document.getElementById('pagination');
+            pagination.innerHTML = '';
+            
+            if (filteredData.length === 0) return;
+            
+            const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+            
+            // Previous button
+            const prevBtn = document.createElement('button');
+            prevBtn.textContent = '← Previous';
+            prevBtn.disabled = currentPage === 1;
+            prevBtn.onclick = () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    renderTable();
+                }
+            };
+            pagination.appendChild(prevBtn);
+            
+            // Page numbers
+            const startPage = Math.max(1, currentPage - 2);
+            const endPage = Math.min(totalPages, currentPage + 2);
+            
+            for (let i = startPage; i <= endPage; i++) {
+                const pageBtn = document.createElement('button');
+                pageBtn.textContent = i;
+                pageBtn.className = i === currentPage ? 'active' : '';
+                pageBtn.onclick = () => {
+                    currentPage = i;
+                    renderTable();
+                };
+                pagination.appendChild(pageBtn);
+            }
+            
+            // Next button
+            const nextBtn = document.createElement('button');
+            nextBtn.textContent = 'Next →';
+            nextBtn.disabled = currentPage === totalPages;
+            nextBtn.onclick = () => {
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    renderTable();
+                }
+            };
+            pagination.appendChild(nextBtn);
+        }
+
+        function updateStats() {
+            const stats = document.getElementById('stats');
+            const dataInfo = document.getElementById('dataInfo');
+            
+            const totalRows = csvData.length;
+            const filteredRows = filteredData.length;
+            const modifiedCount = modifiedCells.size;
+            
+            dataInfo.textContent = `${totalRows.toLocaleString()} total rows • ${modifiedCount} cells modified`;
+            stats.textContent = `Showing ${filteredRows.toLocaleString()} of ${totalRows.toLocaleString()} rows`;
+        }
+
+        function undoChanges() {
+            if (changeHistory.length === 0) return;
+            
+            const lastChange = changeHistory.pop();
+            const { rowIndex, columnKey, oldValue, cellKey } = lastChange;
+            
+            // Find the actual row in csvData using the fixed _rowIndex
+            const actualRow = csvData.find(r => r._rowIndex === rowIndex);
+            const originalFileValue = originalData.find(r => r._rowIndex === rowIndex)?.[columnKey];
+            
+            if (actualRow) {
+                // Revert the change
+                actualRow[columnKey] = oldValue;
+                
+                // Update modifiedCells map
+                if (oldValue === originalFileValue) {
+                    modifiedCells.delete(cellKey);
+                } else {
+                    modifiedCells.set(cellKey, {
+                        original: originalFileValue,
+                        current: oldValue
+                    });
+                }
+            }
+            
+            // Re-apply filters and sort to update filteredData and the table view
+            applyFilters(false); 
+
+            updateStats();
+            updateUndoButton();
+        }
+
+        function resetAll() {
+            if (modifiedCells.size === 0) {
+                showError('No changes to reset');
+                return;
+            }
+            
+            if (confirm('Are you sure you want to reset ALL changes? This cannot be undone.')) {
+                // Deep copy the original data back (excluding the filter/sort state)
+                csvData = JSON.parse(JSON.stringify(originalData));
+                modifiedCells.clear();
+                changeHistory = [];
+                
+                // Reset search/filters visually
+                document.getElementById('globalSearch').value = '';
+                document.querySelectorAll('.filter-input').forEach(input => input.value = '');
+
+                // Reset sort
+                sortColumn = null;
+                document.querySelectorAll('.sort-indicator').forEach(indicator => {
+                    indicator.textContent = '';
+                });
+
+                applyFilters();
+                updateStats();
+                updateUndoButton();
+            }
+        }
+
+        function updateUndoButton() {
+            const undoBtn = document.getElementById('undoBtn');
+            undoBtn.disabled = changeHistory.length === 0;
+            undoBtn.textContent = changeHistory.length > 0 ? 
+                `↶ Undo Changes (${changeHistory.length})` : 
+                '↶ Undo Changes';
+        }
+
+        function exportData() {
+            if (csvData.length === 0) {
+                showError('No data to export');
+                return;
+            }
+            
+            // Remove the internal _rowIndex key before export
+            const dataToExport = csvData.map(row => {
+                const { _rowIndex, ...rest } = row;
+                return rest;
+            });
+
+            const csv = Papa.unparse(dataToExport);
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a'); 
+            
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute('href', url);
+                link.setAttribute('download', 'edited_data.csv');
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
